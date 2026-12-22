@@ -4,3 +4,7 @@ requests>=2.31
 pandas>=2.0
 scikit-learn>=1.5
 numpy>=1.26
+psycopg2-binary>=2.9
+dj-database-url>=2.2
+gunicorn>=22.0
+whitenoise>=6.7
