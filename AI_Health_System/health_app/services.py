@@ -635,6 +635,47 @@ def _trusted_search_links(symptoms_text: str) -> list[dict]:
     ]
 
 
+def _source_reference_links(source: str, symptoms_text: str) -> list[dict]:
+    """Return curated, trusted medical reference links tailored to each source."""
+    q = quote_plus(symptoms_text)
+    if source == 'ml_model':
+        return [
+            {
+                'title': f'PubMed (NCBI): {symptoms_text}',
+                'url': f'https://pubmed.ncbi.nlm.nih.gov/?term={q}',
+            },
+            {
+                'title': f'MedlinePlus (NIH): {symptoms_text}',
+                'url': f'https://medlineplus.gov/search/?query={q}',
+            },
+        ]
+    if source == 'chatgpt':
+        return [
+            {
+                'title': f'Cleveland Clinic: {symptoms_text}',
+                'url': f'https://my.clevelandclinic.org/search?q={q}',
+            },
+            {
+                'title': f'WebMD: {symptoms_text}',
+                'url': f'https://www.webmd.com/search/search_results/default.aspx?query={q}',
+            },
+        ]
+    if source == 'claude':
+        return [
+            {
+                'title': f'CDC Health Search: {symptoms_text}',
+                'url': f'https://search.cdc.gov/search/?query={q}',
+            },
+            {
+                'title': f'Healthline: {symptoms_text}',
+                'url': f'https://www.healthline.com/search?q1={q}',
+            },
+        ]
+    if source == 'perplexity':
+        return _trusted_search_links(symptoms_text)[1:]
+    return _trusted_search_links(symptoms_text)
+
+
 def _parse_ai_json(raw_text: str, fallback_profile: dict) -> dict:
     """Parse JSON returned by an LLM or wrap plain text cleanly."""
     cleaned = raw_text.strip()
@@ -692,7 +733,7 @@ def query_ml_model(symptoms_text: str) -> dict:
                     ),
                     'remedies': profile['remedies'],
                     'precautions': profile['precautions'],
-                    'links': [],
+                    'links': _source_reference_links('ml_model', symptoms_text),
                 }
             except Exception:
                 # Retry once with an in-memory model if a pickled model fails predict()
@@ -717,7 +758,7 @@ def query_ml_model(symptoms_text: str) -> dict:
                         ),
                         'remedies': profile['remedies'],
                         'precautions': profile['precautions'],
-                        'links': [],
+                        'links': _source_reference_links('ml_model', symptoms_text),
                     }
                 except Exception:
                     pass
@@ -733,7 +774,7 @@ def query_ml_model(symptoms_text: str) -> dict:
         ),
         'remedies': fallback['remedies'],
         'precautions': fallback['precautions'],
-        'links': [],
+        'links': _source_reference_links('ml_model', symptoms_text),
     }
 
 
@@ -779,7 +820,7 @@ def query_chatgpt(symptoms_text: str) -> dict:
                 'label': SOURCE_METADATA['chatgpt'],
                 'mode': 'Live OpenAI API',
                 **parsed,
-                'links': [],
+                'links': _source_reference_links('chatgpt', symptoms_text),
             }
         except Exception as exc:
             mode = f'Offline Fallback ({type(exc).__name__})'
@@ -795,7 +836,7 @@ def query_chatgpt(symptoms_text: str) -> dict:
         'summary': view['summary'],
         'remedies': view['remedies'],
         'precautions': view['precautions'],
-        'links': [],
+        'links': _source_reference_links('chatgpt', symptoms_text),
     }
 
 
@@ -964,7 +1005,7 @@ def query_claude(symptoms_text: str) -> dict:
                 'label': SOURCE_METADATA['claude'],
                 'mode': 'Live Claude API',
                 **parsed,
-                'links': [],
+                'links': _source_reference_links('claude', symptoms_text),
             }
         except Exception as exc:
             mode = f'Offline Fallback ({type(exc).__name__})'
@@ -980,7 +1021,7 @@ def query_claude(symptoms_text: str) -> dict:
         'summary': view['summary'],
         'remedies': view['remedies'],
         'precautions': view['precautions'],
-        'links': [],
+        'links': _source_reference_links('claude', symptoms_text),
     }
 
 
