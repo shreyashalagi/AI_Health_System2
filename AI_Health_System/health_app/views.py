@@ -196,7 +196,7 @@ def predict_view(request):
 
     return render(request, 'predict.html', {
         'symptom': symptom,
-        'initial_results_json': json.dumps(initial_results) if initial_results else 'null',
+        'initial_results': initial_results,
     })
 
 
