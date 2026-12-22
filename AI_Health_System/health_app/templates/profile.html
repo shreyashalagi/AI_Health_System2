@@ -1,0 +1,285 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Patient Dashboard - AI Health System</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f4f6f9; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .navbar { background-color: #1a1a1a; }
+        .navbar-brand, .nav-link { color: #ffffff !important; }
+        .nav-link:hover, .nav-link.active { color: #6ea8fe !important; }
+        .profile-avatar {
+            width: 84px; height: 84px; background-color: #e9ecef; border-radius: 50%;
+            display: inline-flex; align-items: center; justify-content: center;
+        }
+        .profile-avatar svg { width: 42px; height: 42px; fill: #495057; }
+        .kpi-card { border-left: 4px solid #0d6efd; }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark shadow-sm">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="{% url 'home' %}">AI Health System</a>
+            <div class="ms-auto d-flex align-items-center gap-3">
+                <a class="nav-link" href="{% url 'home' %}">Home</a>
+                <a class="nav-link" href="{% url 'predict' %}">Symptom Predictor</a>
+                <a class="nav-link active" href="{% url 'profile' %}">Dashboard</a>
+                <a class="nav-link text-danger" href="{% url 'logout' %}">Log Out</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container my-4">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        <div class="row g-3 mb-4">
+            <div class="col-md-4">
+                <div class="card shadow-sm border-0 kpi-card h-100">
+                    <div class="card-body">
+                        <div class="text-muted small">Total Symptom Checks</div>
+                        <div class="fs-3 fw-bold" id="kpi-total-checks">{{ total_checks }}</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card shadow-sm border-0 kpi-card h-100" style="border-left-color: #198754;">
+                    <div class="card-body">
+                        <div class="text-muted small">Most Used Source</div>
+                        <div class="fs-5 fw-bold text-truncate">{{ top_source }}</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card shadow-sm border-0 kpi-card h-100" style="border-left-color: #ffc107;">
+                    <div class="card-body">
+                        <div class="text-muted small">Latest Assessment</div>
+                        <div class="fs-6 fw-bold text-truncate" id="kpi-latest-condition">
+                            {% if latest_entry %}{{ latest_entry.predicted_condition|default:latest_entry.symptoms }}{% else %}No checks yet{% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-4">
+                <div class="card shadow-sm border-0">
+                    <div class="card-body p-4">
+                        <div class="text-center mb-3">
+                            <div class="profile-avatar mb-2">
+                                <svg viewBox="0 0 24 24">
+                                    <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5-4-8-4z"/>
+                                </svg>
+                            </div>
+                            <h4 class="mb-0">{{ user.username }}</h4>
+                            <div class="text-muted small">{{ user.email|default:"No email set" }}</div>
+                        </div>
+
+                        <ul class="list-group list-group-flush small mb-3">
+                            <li class="list-group-item d-flex justify-content-between px-0">
+                                <span class="text-muted">Age</span>
+                                <strong>{{ profile.age|default:"Not set" }}</strong>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between px-0">
+                                <span class="text-muted">Gender</span>
+                                <strong>{{ profile.gender|default:"Not set" }}</strong>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between px-0">
+                                <span class="text-muted">Blood Group</span>
+                                <strong>{{ profile.blood_group|default:"Not set" }}</strong>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between px-0">
+                                <span class="text-muted">Phone</span>
+                                <strong>{{ profile.phone|default:"Not set" }}</strong>
+                            </li>
+                            <li class="list-group-item px-0">
+                                <div class="text-muted">Address</div>
+                                <div>{{ profile.address|default:"Not set" }}</div>
+                            </li>
+                            <li class="list-group-item px-0">
+                                <div class="text-muted">Allergies / Notes</div>
+                                <div>{{ profile.allergies|default:"None recorded" }}</div>
+                            </li>
+                        </ul>
+
+                        <button class="btn btn-outline-primary btn-sm w-100" type="button" data-bs-toggle="collapse" data-bs-target="#editProfileCollapse">
+                            Edit Profile Details
+                        </button>
+
+                        <div class="collapse mt-3" id="editProfileCollapse">
+                            <form method="POST" action="{% url 'profile' %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="update_profile">
+                                <div class="mb-2">
+                                    <label class="form-label small mb-1">Email</label>
+                                    <input type="email" name="email" class="form-control form-control-sm" value="{{ user.email }}">
+                                </div>
+                                <div class="row g-2 mb-2">
+                                    <div class="col-6">
+                                        <label class="form-label small mb-1">Age</label>
+                                        {{ profile_form.age }}
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label small mb-1">Gender</label>
+                                        {{ profile_form.gender }}
+                                    </div>
+                                </div>
+                                <div class="row g-2 mb-2">
+                                    <div class="col-6">
+                                        <label class="form-label small mb-1">Blood Group</label>
+                                        {{ profile_form.blood_group }}
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label small mb-1">Phone</label>
+                                        {{ profile_form.phone }}
+                                    </div>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label small mb-1">Address</label>
+                                    {{ profile_form.address }}
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label small mb-1">Allergies / Medical Notes</label>
+                                    {{ profile_form.allergies }}
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-sm w-100">Save Profile</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-8">
+                <div class="card shadow-sm border-0 mb-4" id="dashboard-analyzer">
+                    {% csrf_token %}
+                    <div class="card-body p-4">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h4 class="mb-0">Quick Multi-Source Symptom Checker</h4>
+                            <a href="{% url 'predict' %}" class="btn btn-outline-dark btn-sm">Open Full Comparison View</a>
+                        </div>
+                        <p class="text-muted small mb-3">
+                            Enter symptoms and click any source below to inspect predictions right here on your dashboard.
+                        </p>
+
+                        <div class="mb-2">
+                            <input
+                                type="text"
+                                data-role="symptom-input"
+                                class="form-control"
+                                placeholder="Enter symptoms (e.g. fever, cough, headache, high bp)"
+                            >
+                        </div>
+
+                        <div class="mb-3 d-flex flex-wrap gap-1">
+                            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill" data-chip="Fever">Fever</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill" data-chip="Cough">Cough</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill" data-chip="Fatigue">Fatigue</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill" data-chip="High BP">High BP</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill" data-chip="High Sugar">High Sugar</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill" data-chip="Headache">Headache</button>
+                        </div>
+
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            <button type="button" class="btn btn-primary btn-sm" data-source="ml_model">ML Model</button>
+                            <button type="button" class="btn btn-success btn-sm" data-source="chatgpt">ChatGPT</button>
+                            <button type="button" class="btn btn-info btn-sm text-dark fw-semibold" data-source="perplexity">Perplexity</button>
+                            <button type="button" class="btn btn-warning btn-sm text-dark fw-semibold" data-source="google_search">Google Search</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-source="claude">Claude</button>
+                            <button type="button" class="btn btn-dark btn-sm ms-md-auto" data-source="all">Compare All</button>
+                        </div>
+
+                        <div data-role="status-banner"></div>
+                        <div class="row g-3" data-role="cards-container"></div>
+                        <div data-role="compare-container"></div>
+                    </div>
+                </div>
+
+                <div class="card shadow-sm border-0">
+                    <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <h5 class="mb-0">Consultation &amp; Symptom History</h5>
+                        <div class="d-flex flex-wrap gap-1">
+                            <a href="{% url 'profile' %}" class="btn btn-sm {% if not source_filter %}btn-dark{% else %}btn-outline-secondary{% endif %}">All</a>
+                            {% for src in available_sources %}
+                                <a href="{% url 'profile' %}?source={{ src|urlencode }}" class="btn btn-sm {% if source_filter == src %}btn-dark{% else %}btn-outline-secondary{% endif %}">{{ src }}</a>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <div class="card-body p-0">
+                        {% if history_list %}
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0" id="history-table">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Date</th>
+                                            <th>Symptoms</th>
+                                            <th>Source</th>
+                                            <th>Predicted Condition</th>
+                                            <th class="text-end">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="history-tbody">
+                                        {% for item in history_list %}
+                                            <tr>
+                                                <td class="small text-muted text-nowrap">{{ item.created_at|date:"M d, Y H:i" }}</td>
+                                                <td class="small fw-semibold">{{ item.symptoms }}</td>
+                                                <td><span class="badge bg-light text-dark border">{{ item.source }}</span></td>
+                                                <td class="small">{{ item.predicted_condition|default:"—" }}</td>
+                                                <td class="text-end text-nowrap">
+                                                    <a href="{% url 'predict' %}?symptoms={{ item.symptoms|urlencode }}" class="btn btn-outline-primary btn-sm">Compare</a>
+                                                    <form method="POST" action="{% url 'delete_history' item.id %}" class="d-inline">
+                                                        {% csrf_token %}
+                                                        <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+                                                    </form>
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <td colspan="5" class="bg-light small text-secondary py-2 px-3">
+                                                    {{ item.response_summary|truncatechars:260 }}
+                                                </td>
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        {% else %}
+                            <div class="p-4 text-center text-muted" id="empty-history-msg">
+                                No symptom checks recorded yet. Run any source above or in the Symptom Predictor to build your history.
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{% static 'js/script.js' %}"></script>
+    <script>
+        initSymptomAnalyzer({
+            rootId: 'dashboard-analyzer',
+            apiUrl: '{% url "analyze_api" %}',
+            onAnalyzed: function (data) {
+                const totalEl = document.getElementById('kpi-total-checks');
+                if (totalEl) {
+                    totalEl.textContent = String(parseInt(totalEl.textContent || '0', 10) + 1);
+                }
+                const firstResult = Object.values(data.results || {})[0];
+                const latestEl = document.getElementById('kpi-latest-condition');
+                if (latestEl && firstResult) {
+                    latestEl.textContent = firstResult.condition || data.symptoms;
+                }
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,165 @@
+/* static/css/style.css */
+
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:'Poppins',sans-serif;
+}
+
+body{
+    background:#0f172a;
+    color:white;
+}
+
+.custom-navbar{
+    background:rgba(0,0,0,0.6);
+    backdrop-filter:blur(10px);
+}
+
+.hero-section{
+    background:linear-gradient(to right,#020617,#0f172a,#1e3a8a);
+    padding-top:100px;
+}
+
+.hero-badge{
+    background:#1d4ed8;
+    padding:10px 20px;
+    border-radius:50px;
+    font-size:14px;
+}
+
+.hero-title{
+    font-size:60px;
+    font-weight:700;
+    margin-top:20px;
+    line-height:1.2;
+}
+
+.hero-text{
+    color:#cbd5e1;
+    margin-top:20px;
+    font-size:18px;
+    line-height:1.8;
+}
+
+.hero-btn{
+    margin-top:30px;
+    background:#2563eb;
+    color:white;
+    padding:14px 35px;
+    border-radius:12px;
+    font-weight:600;
+}
+
+.hero-btn:hover{
+    background:#1d4ed8;
+    color:white;
+}
+
+.prediction-card{
+    background:rgba(255,255,255,0.08);
+    padding:40px;
+    border-radius:25px;
+    backdrop-filter:blur(12px);
+    border:1px solid rgba(255,255,255,0.1);
+}
+
+.custom-input{
+    background:#1e293b;
+    border:none;
+    color:white;
+    padding:14px;
+    border-radius:12px;
+}
+
+.custom-input::placeholder{
+    color:#94a3b8;
+}
+
+.predict-btn{
+    background:linear-gradient(to right,#2563eb,#06b6d4);
+    border:none;
+    padding:14px;
+    border-radius:12px;
+    color:white;
+    font-weight:600;
+}
+
+.result-box{
+    background:rgba(34,197,94,0.1);
+    border:1px solid rgba(34,197,94,0.4);
+    padding:20px;
+    border-radius:15px;
+}
+
+.section-title{
+    font-size:42px;
+    font-weight:700;
+}
+
+.section-text{
+    color:#cbd5e1;
+    line-height:1.8;
+}
+
+.feature-card{
+    background:#111827;
+    padding:35px;
+    border-radius:20px;
+    text-align:center;
+    transition:0.4s;
+    height:100%;
+}
+
+.feature-card:hover{
+    transform:translateY(-10px);
+}
+
+.feature-icon{
+    font-size:45px;
+    margin-bottom:20px;
+}
+
+.disease-card{
+    background:linear-gradient(to right,#1d4ed8,#06b6d4);
+    padding:20px;
+    text-align:center;
+    border-radius:15px;
+    font-weight:600;
+}
+
+.stats-card{
+    background:rgba(255,255,255,0.08);
+    padding:40px;
+    border-radius:25px;
+}
+
+.stats-card h1{
+    color:#3b82f6;
+    font-size:50px;
+    font-weight:700;
+}
+
+.footer-section{
+    background:#020617;
+    padding:40px 0;
+    margin-top:50px;
+}
+
+.copyright{
+    color:#94a3b8;
+    margin-top:15px;
+}
+
+@media(max-width:768px){
+
+.hero-title{
+    font-size:40px;
+}
+
+.section-title{
+    font-size:32px;
+}
+
+}
