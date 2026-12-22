@@ -9,6 +9,7 @@ from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.contrib.auth.models import User
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .models import ConsultationHistory, UserProfile
@@ -224,7 +225,7 @@ def analyze_api_view(request):
         'mode': analysis['mode'],
         'results': analysis['results'],
         'saved_history_id': saved.id if saved else None,
-        'saved_at': saved.created_at.strftime('%Y-%m-%d %H:%M') if saved else None,
+        'saved_at': timezone.localtime(saved.created_at).strftime('%Y-%m-%d %H:%M') if saved else None,
     })
 
 
