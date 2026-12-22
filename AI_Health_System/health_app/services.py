@@ -8,6 +8,16 @@ import requests
 from django.conf import settings
 
 _ML_MODEL = None
+_ML_MODEL_MODE = 'Local Model'
+
+_BASELINE_TRAINING_DATA = {
+    'fever': [0, 1, 0, 1, 1],
+    'cough': [0, 0, 0, 1, 1],
+    'fatigue': [0, 1, 1, 1, 1],
+    'high_bp': [0, 0, 1, 0, 0],
+    'sugar': [0, 1, 0, 0, 0],
+    'result': ['Healthy', 'Diabetes', 'Hypertension', 'Flu', 'Malaria'],
+}
 
 FEATURE_KEYWORDS = {
     'fever': ('fever', 'temperature', 'chills', 'pyrexia'),
@@ -131,14 +141,33 @@ SOURCE_METADATA = {
 }
 
 
+def _train_fallback_ml_model():
+    """Train the baseline RandomForest classifier in memory if model.pkl cannot be loaded."""
+    from sklearn.ensemble import RandomForestClassifier
+
+    df = pd.DataFrame(_BASELINE_TRAINING_DATA)
+    return RandomForestClassifier(random_state=42).fit(df.drop('result', axis=1), df['result'])
+
+
 def _get_ml_model():
-    """Load and cache the trained RandomForest classifier."""
-    global _ML_MODEL
+    """Load and cache the trained RandomForest classifier, rebuilding in memory on version mismatch."""
+    global _ML_MODEL, _ML_MODEL_MODE
     if _ML_MODEL is None:
         model_path = settings.BASE_DIR / 'model' / 'model.pkl'
         if model_path.exists():
-            with open(model_path, 'rb') as f:
-                _ML_MODEL = pickle.load(f)
+            try:
+                with open(model_path, 'rb') as f:
+                    _ML_MODEL = pickle.load(f)
+                    _ML_MODEL_MODE = 'Local Model'
+            except Exception:
+                _ML_MODEL = None
+
+        if _ML_MODEL is None:
+            try:
+                _ML_MODEL = _train_fallback_ml_model()
+                _ML_MODEL_MODE = 'Local Model (Rebuilt)'
+            except Exception:
+                _ML_MODEL = None
     return _ML_MODEL
 
 
@@ -215,6 +244,7 @@ def _parse_ai_json(raw_text: str, fallback_profile: dict) -> dict:
 
 def query_ml_model(symptoms_text: str) -> dict:
     """Predict condition using the local scikit-learn RandomForest model."""
+    global _ML_MODEL, _ML_MODEL_MODE
     text = symptoms_text.lower()
     features = {
         col: int(any(kw in text for kw in keywords))
@@ -225,27 +255,55 @@ def query_ml_model(symptoms_text: str) -> dict:
     if any(features.values()):
         model = _get_ml_model()
         if model is not None:
-            input_df = pd.DataFrame([features])
-            pred = str(model.predict(input_df)[0])
-            confidence = None
-            if hasattr(model, 'predict_proba'):
-                probs = model.predict_proba(input_df)[0]
-                confidence = round(float(max(probs)) * 100, 1)
-            profile = CONDITION_PROFILES.get(pred, fallback)
-            matched_flags = [k for k, v in features.items() if v == 1]
-            conf_note = f' (Model confidence: {confidence}%)' if confidence is not None else ''
-            return {
-                'source': 'ml_model',
-                'label': SOURCE_METADATA['ml_model'],
-                'mode': 'Local Model',
-                'condition': f'{pred} — {profile["condition"]}',
-                'summary': (
-                    f'{profile["summary"]} Matched ML features: {", ".join(matched_flags)}.{conf_note}'
-                ),
-                'remedies': profile['remedies'],
-                'precautions': profile['precautions'],
-                'links': [],
-            }
+            try:
+                input_df = pd.DataFrame([features])
+                pred = str(model.predict(input_df)[0])
+                confidence = None
+                if hasattr(model, 'predict_proba'):
+                    probs = model.predict_proba(input_df)[0]
+                    confidence = round(float(max(probs)) * 100, 1)
+                profile = CONDITION_PROFILES.get(pred, fallback)
+                matched_flags = [k for k, v in features.items() if v == 1]
+                conf_note = f' (Model confidence: {confidence}%)' if confidence is not None else ''
+                return {
+                    'source': 'ml_model',
+                    'label': SOURCE_METADATA['ml_model'],
+                    'mode': _ML_MODEL_MODE,
+                    'condition': f'{pred} — {profile["condition"]}',
+                    'summary': (
+                        f'{profile["summary"]} Matched ML features: {", ".join(matched_flags)}.{conf_note}'
+                    ),
+                    'remedies': profile['remedies'],
+                    'precautions': profile['precautions'],
+                    'links': [],
+                }
+            except Exception:
+                # Retry once with an in-memory model if a pickled model fails predict()
+                try:
+                    rebuilt = _train_fallback_ml_model()
+                    _ML_MODEL = rebuilt
+                    _ML_MODEL_MODE = 'Local Model (Rebuilt)'
+                    input_df = pd.DataFrame([features])
+                    pred = str(rebuilt.predict(input_df)[0])
+                    probs = rebuilt.predict_proba(input_df)[0]
+                    confidence = round(float(max(probs)) * 100, 1)
+                    profile = CONDITION_PROFILES.get(pred, fallback)
+                    matched_flags = [k for k, v in features.items() if v == 1]
+                    return {
+                        'source': 'ml_model',
+                        'label': SOURCE_METADATA['ml_model'],
+                        'mode': 'Local Model (Rebuilt)',
+                        'condition': f'{pred} — {profile["condition"]}',
+                        'summary': (
+                            f'{profile["summary"]} Matched ML features: {", ".join(matched_flags)}.'
+                            f' (Model confidence: {confidence}%)'
+                        ),
+                        'remedies': profile['remedies'],
+                        'precautions': profile['precautions'],
+                        'links': [],
+                    }
+                except Exception:
+                    pass
 
     return {
         'source': 'ml_model',

@@ -193,9 +193,15 @@
                         },
                         body: JSON.stringify({ symptoms, source }),
                     });
-                    const data = await response.json();
-                    if (!response.ok) {
-                        setStatus(data.error || 'Unable to analyze symptoms.', 'error');
+                    const contentType = response.headers.get('content-type') || '';
+                    const data = contentType.includes('application/json')
+                        ? await response.json()
+                        : null;
+                    if (!response.ok || !data) {
+                        setStatus(
+                            (data && data.error) || `Server error (${response.status}) while analyzing symptoms.`,
+                            'error'
+                        );
                     } else {
                         Object.assign(currentResults, data.results || {});
                         renderAll();
